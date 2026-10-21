@@ -17,10 +17,10 @@ services:
             redis:
                 condition: service_started
 
-    # Service name matches .env DB_HOST=postgres. Mirrors the Coolify-managed
-    # Postgres resource this app talks to in production.
+    # Service name matches .env DB_HOST=postgres. Same major (17) as the
+    # production DigitalOcean database, so prod dumps restore cleanly.
     postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         restart: unless-stopped
         environment:
             POSTGRES_DB: "${DB_DATABASE:-vams}"
