@@ -47,9 +47,13 @@ return [
         ],
         // DO_SPACES_DRIVER=local keeps local dev and e2e uploads on disk
         // (served via the public storage link) instead of the real bucket.
+        // Only the local driver gets a root: on s3 a root becomes a key
+        // prefix, and the public URLs (endpoint/bucket/path) would then 404.
         'spaces' => [
             'driver' => env('DO_SPACES_DRIVER', 's3'),
-            'root' => env('DO_SPACES_LOCAL_ROOT', storage_path('app/public/spaces')),
+            'root' => env('DO_SPACES_DRIVER', 's3') === 'local'
+                ? env('DO_SPACES_LOCAL_ROOT', storage_path('app/public/spaces'))
+                : '',
             'key' => env('DO_SPACES_KEY'),
             'secret' => env('DO_SPACES_SECRET'),
             'region' => env('DO_SPACES_REGION'),

@@ -144,6 +144,11 @@ Worst first.
 
 <!-- Newest first. One entry per working session. Terse, factual, honest. Append only. -->
 
+### 2026-10-21 — uploads 404 after the morning deploy (spaces `root` prefix)
+- Report: Itamar's uploads show as empty thumbnails. Prod Telescope had no failed requests from him (it only records failures), so the write path was "succeeding". Boundary from the DB: Shawn's album image at 08:04 UTC serves from Spaces, Hiren's test image at 13:46 UTC is a 404.
+- Cause: `a40dca0` gave the `spaces` disk a `root` (`storage_path('app/public/spaces')`) for the new `DO_SPACES_DRIVER=local` mode, but on the s3 driver `root` is a key prefix. Prod wrote every upload since the deploy under `//workspace/storage/app/public/spaces/...` in the bucket (confirmed: that key answers 200) while `getPublicUrl()` kept building `endpoint/bucket/path`.
+- Fix: `root` only when the driver is `local`, empty string for s3. Objects uploaded between the morning deploy and this one sit under the stray prefix; the only DB row pointing at one is Hiren's `test` album image (delete it or re-upload). No Itamar entry was saved with an uploaded image.
+
 ### 2026-10-21 — ADE week: prices, vibe and size, usage counters, sturdier sync
 - `ade:prices` (Weeztix shop API + Resident Advisor GraphQL): lowest ticket on sale → `priceFrom`/`priceSource`/`priceCheckedAt`, rechecked after 12 h, kept by `ade:sync`; 186 of 202 checkable events priced on 15 Oct. Other shops (Celebratix, Ticketmaster, Fourvenues, Shotgun) block bots.
 - Classifier: parties get `vibe` (laid-back for concert halls, churches, museums, listening, "Beyond the Dancefloor"; club when ADE says club night or it runs past 03:00) and `size` (ADE venue labels, copied per venue; 83% coverage). 119 of 1,030 parties laid-back.
