@@ -32,7 +32,9 @@
 
         <div class="content-wrapper">
             <div class="content-container">
-                <div class="overflow-hidden bg-white shadow-sm sm:rounded-lg">
+                <PlanUsageCard resource="albums" class="mb-6" />
+
+                <div v-if="!atAlbumLimit" class="overflow-hidden bg-white shadow-sm sm:rounded-lg">
                     <div class="p-6">
                         <AlbumForm
                             :title="form.title"
@@ -56,9 +58,16 @@
 
 <script setup>
 import AlbumForm from '@/Components/organisms/AlbumForm.vue';
+import PlanUsageCard from '@/Components/plans/PlanUsageCard.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+
+const page = usePage();
+const atAlbumLimit = computed(() => {
+    const albums = page.props.plan?.usage?.albums;
+    return !!albums && albums.limit !== null && albums.used >= albums.limit;
+});
 
 const form = useForm({
     title: '',

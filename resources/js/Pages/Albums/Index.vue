@@ -10,6 +10,7 @@
 
         <div class="content-wrapper">
             <div class="content-container">
+                <PlanUsageCard resource="albums" class="mb-6" />
                 <AlbumContentWrapper
                     :albums="entities"
                     :create-route="route('albums.create')"
@@ -22,6 +23,7 @@
 
 <script setup lang="ts">
 import AlbumContentWrapper from '@/Components/organisms/AlbumContentWrapper.vue';
+import PlanUsageCard from '@/Components/plans/PlanUsageCard.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import type { Album } from '@/types/album';
 import { Head, Link } from '@inertiajs/vue3';

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Models\EntryType;
+use App\Services\Plans\PlanLimitService;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Tighten\Ziggy\Ziggy;
@@ -51,6 +52,9 @@ class HandleInertiaRequests extends Middleware
                     ]),
                 ] : null,
             ],
+            'plan' => fn (): ?array => $request->user()
+                ? app(PlanLimitService::class)->summary($request->user())
+                : null,
             'ziggy' => fn (): array => [
                 ...(new Ziggy)->toArray(),
                 'location' => $request->url(),

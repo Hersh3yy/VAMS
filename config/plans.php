@@ -18,6 +18,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Upgrade link
+    |--------------------------------------------------------------------------
+    |
+    | Where the "Upgrade to Pro" call-to-action points. There is no checkout
+    | yet, so this is a contact link; set null to hide the button.
+    |
+    */
+
+    'upgrade_url' => env('PLANS_UPGRADE_URL', 'mailto:info@hiren.ninja?subject=VAMS%20Pro'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Plans
     |--------------------------------------------------------------------------
     |
@@ -37,6 +49,18 @@ return [
                 'mosaics' => 5,
                 'entries' => 100,
                 'max_upload_size_mb' => 25,
+            ],
+        ],
+
+        // Founding accounts that used VAMS before plans existed. Same
+        // entitlements as Pro, never upsold, not offered to new users.
+        'legacy' => [
+            'name' => 'Legacy',
+            'limits' => [
+                'albums' => null,
+                'mosaics' => null,
+                'entries' => null,
+                'max_upload_size_mb' => 250,
             ],
         ],
 

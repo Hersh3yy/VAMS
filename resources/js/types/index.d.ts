@@ -24,10 +24,24 @@ export interface User {
     };
 }
 
+export interface PlanUsage {
+    used: number;
+    limit: number | null;
+}
+
+export interface PlanSummary {
+    slug: string;
+    name: string;
+    usage: Record<'albums' | 'mosaics' | 'entries', PlanUsage>;
+    max_upload_mb: number;
+    upgrade_url: string | null;
+}
+
 export type PageProps<T extends Record<string, unknown> = Record<string, unknown>> = T & {
     auth: {
         user: User;
     };
+    plan?: PlanSummary | null;
     ziggy: Config & { location: string };
     flash?: {
         success?: string;

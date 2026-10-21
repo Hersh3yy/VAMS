@@ -68,6 +68,62 @@ final class PlanLimitService
         return $maxMb * 1024;
     }
 
+    /**
+     * The upload cap that actually applies, in MB: the plan's limit, but
+     * never more than the server's own upload_max_filesize.
+     */
+    public function effectiveUploadSizeMb(User $user): int
+    {
+        $planMb = intdiv($this->maxUploadSizeKb($user), 1024);
+        $serverMb = $this->serverUploadLimitMb();
+
+        return $serverMb === null ? $planMb : min($planMb, $serverMb);
+    }
+
+    /**
+     * Plan name, per-resource usage and the effective upload cap, shaped for
+     * the frontend's plan card.
+     *
+     * @return array{slug: string, name: string, usage: array<string, array{used: int, limit: int|null}>, max_upload_mb: int, upgrade_url: string|null}
+     */
+    public function summary(User $user): array
+    {
+        $usage = [];
+
+        foreach ($this->strategies as $resource => $strategy) {
+            $usage[$resource] = [
+                'used' => $strategy->currentUsage($user),
+                'limit' => $user->plan()->limit($strategy->limitKey()),
+            ];
+        }
+
+        return [
+            'slug' => $user->plan()->slug,
+            'name' => $user->plan()->name,
+            'usage' => $usage,
+            'max_upload_mb' => $this->effectiveUploadSizeMb($user),
+            'upgrade_url' => config('plans.upgrade_url'),
+        ];
+    }
+
+    private function serverUploadLimitMb(): ?int
+    {
+        $raw = trim((string) ini_get('upload_max_filesize'));
+
+        if ($raw === '' || $raw === '0' || $raw === '-1') {
+            return null;
+        }
+
+        $bytes = match (strtoupper(substr($raw, -1))) {
+            'G' => (int) $raw * 1024 ** 3,
+            'M' => (int) $raw * 1024 ** 2,
+            'K' => (int) $raw * 1024,
+            default => (int) $raw,
+        };
+
+        return max(1, intdiv($bytes, 1024 ** 2));
+    }
+
     private function strategyFor(string $resource): UsageStrategy
     {
         return $this->strategies[$resource]
