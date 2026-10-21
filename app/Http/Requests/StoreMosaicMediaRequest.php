@@ -5,21 +5,21 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\AuthorizesMosaicOwnership;
-use App\Models\User;
-use App\Services\Plans\PlanLimitService;
+use App\Http\Requests\Concerns\HasPlanUploadLimit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
 final class StoreMosaicMediaRequest extends FormRequest
 {
     use AuthorizesMosaicOwnership;
+    use HasPlanUploadLimit;
 
     /**
      * @return array<string, list<string>|string>
      */
-    public function rules(PlanLimitService $planLimitService): array
+    public function rules(): array
     {
-        $maxUploadKb = $this->maxUploadSizeKb($planLimitService);
+        $maxUploadKb = $this->planUploadLimitKb();
 
         return [
             'media' => ['required', 'file', 'mimes:jpeg,png,jpg,gif,mp4,mov,avi,webp', "max:{$maxUploadKb}"],
@@ -32,16 +32,5 @@ final class StoreMosaicMediaRequest extends FormRequest
         assert($file instanceof UploadedFile);
 
         return $file;
-    }
-
-    private function maxUploadSizeKb(PlanLimitService $planLimitService): int
-    {
-        $user = $this->user();
-
-        if (! $user instanceof User) {
-            abort(401);
-        }
-
-        return $planLimitService->maxUploadSizeKb($user);
     }
 }

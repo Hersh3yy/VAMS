@@ -16,11 +16,11 @@ use App\Models\MosaicItem;
 use App\Services\ImageService;
 use App\Services\MosaicService;
 use App\Services\Plans\PlanLimitService;
+use App\Support\ErrorReference;
 use Exception;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Log;
 
 class MosaicController extends BaseEntityController
 {
@@ -274,12 +274,11 @@ class MosaicController extends BaseEntityController
                 ],
             ]);
         } catch (Exception $e) {
-            Log::error('Failed to upload mosaic media: '.$e->getMessage());
-
             return response()->json([
                 'success' => false,
-                'message' => 'Upload failed: '.$e->getMessage(),
-            ], 422);
+                'message' => ErrorReference::report($e, 'We couldn\'t save this file. Please try again in a moment.'),
+                'reference' => ErrorReference::current(),
+            ], 500);
         }
     }
 }

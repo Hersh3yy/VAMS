@@ -8,11 +8,15 @@ use App\Http\Requests\StoreAlbumRequest;
 use App\Http\Requests\UpdateAlbumRequest;
 use App\Models\Album;
 use App\Models\AlbumImage;
+use App\Models\BaseEntity;
 use App\Services\AlbumService;
 use App\Services\ImageService;
 use App\Services\Plans\PlanLimitService;
+use App\Support\ErrorReference;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Throwable;
 
 class AlbumController extends BaseEntityController
 {
@@ -69,6 +73,33 @@ class AlbumController extends BaseEntityController
         return 'Album';
     }
 
+    protected function extraCreationAttributes(array $validated): array
+    {
+        return isset($validated['published'])
+            ? ['published' => (bool) $validated['published']]
+            : [];
+    }
+
+    protected function afterCreate(BaseEntity $entity, Request $request): void
+    {
+        $coverImage = $request->file('cover_image');
+
+        if (! $entity instanceof Album || ! $coverImage instanceof UploadedFile) {
+            return;
+        }
+
+        // The album itself is saved; don't fail the whole create (and invite
+        // a duplicate retry) because the cover couldn't be stored.
+        try {
+            $this->storeCover($entity, $coverImage);
+        } catch (Throwable $e) {
+            session()->flash('error', ErrorReference::report(
+                $e,
+                'Your album was created, but the cover image couldn\'t be saved. You can add it from Edit Album.'
+            ));
+        }
+    }
+
     protected function getAdditionalViewData(): array
     {
         return [
@@ -107,12 +138,7 @@ class AlbumController extends BaseEntityController
             $coverImage = $request->file('cover_image');
             assert($coverImage instanceof UploadedFile);
 
-            $result = $this->imageService->storeImage(
-                $coverImage,
-                "albums/{$album->id}/cover"
-            );
-
-            $album->update(['cover_image_path' => $result['url']]);
+            $this->storeCover($album, $coverImage);
         }
 
         return $this->redirectWithSuccess(
@@ -125,6 +151,13 @@ class AlbumController extends BaseEntityController
     public function destroy(Album $album): RedirectResponse
     {
         return $this->deleteOwned($album);
+    }
+
+    private function storeCover(Album $album, UploadedFile $coverImage): void
+    {
+        $result = $this->imageService->storeImage($coverImage, "albums/{$album->id}/cover");
+
+        $album->update(['cover_image_path' => $result['url']]);
     }
 
     private function coverPathFor(AlbumImage $image): string

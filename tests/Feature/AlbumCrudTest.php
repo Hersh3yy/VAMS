@@ -5,10 +5,13 @@ declare(strict_types=1);
 use App\Models\Album;
 use App\Models\AlbumImage;
 use App\Models\User;
+use App\Services\ImageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Mockery\MockInterface;
 
 uses(RefreshDatabase::class);
 
@@ -75,6 +78,60 @@ it('allows authenticated user to create album', function (): void {
         'description' => 'This is a test album description.',
         'user_id' => $this->user->id,
     ]);
+});
+
+it('stores the cover image and published flag when creating an album', function (): void {
+    $this->actingAs($this->user)
+        ->post(route('albums.store'), [
+            'title' => 'Cooyah Swimwear',
+            'published' => '0',
+            'cover_image' => UploadedFile::fake()->image('cover.webp', 1200, 800)->size(700),
+        ])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $album = Album::where('title', 'Cooyah Swimwear')->firstOrFail();
+
+    expect($album->published)->toBeFalse()
+        ->and($album->cover_image_path)->not->toBeNull();
+    expect(Storage::disk('spaces')->allFiles("albums/{$album->id}/cover"))->toHaveCount(1);
+});
+
+it('still creates the album and explains when the cover cannot be stored', function (): void {
+    Exceptions::fake();
+    $this->mock(ImageService::class, function (MockInterface $mock): void {
+        $mock->shouldReceive('storeImage')->andThrow(new RuntimeException('spaces unreachable'));
+    });
+
+    $response = $this->actingAs($this->user)->post(route('albums.store'), [
+        'title' => 'Outage album',
+        'cover_image' => UploadedFile::fake()->image('cover.webp')->size(300),
+    ]);
+
+    $album = Album::where('title', 'Outage album')->firstOrFail();
+
+    $response->assertRedirect(route('albums.show', $album))
+        ->assertSessionHas('error', fn (string $message): bool => str_contains($message, 'cover image couldn\'t be saved')
+            && ! str_contains($message, 'spaces unreachable'));
+    expect(Album::where('title', 'Outage album')->count())->toBe(1);
+    Exceptions::assertReported(RuntimeException::class);
+});
+
+it('shows the album model validation messages on create', function (): void {
+    $this->actingAs($this->user)
+        ->post(route('albums.store'), ['title' => ''])
+        ->assertSessionHasErrors(['title' => 'The album title is required.']);
+});
+
+it('rejects a cover image larger than the plan upload limit on create', function (): void {
+    $this->actingAs($this->user)
+        ->post(route('albums.store'), [
+            'title' => 'Too big',
+            'cover_image' => UploadedFile::fake()->image('cover.jpg')->size(26 * 1024),
+        ])
+        ->assertSessionHasErrors('cover_image');
+
+    $this->assertDatabaseMissing('albums', ['title' => 'Too big']);
 });
 
 it('validates required fields for album creation', function (): void {

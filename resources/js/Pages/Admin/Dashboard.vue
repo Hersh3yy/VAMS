@@ -26,6 +26,7 @@
             <div class="content-container">
                 <AdminStatsGrid :stats="stats" />
                 <AdminQuickActions />
+                <RecentErrorsPanel :errors="recentErrors" />
             </div>
         </div>
     </AuthenticatedLayout>
@@ -34,6 +35,7 @@
 <script setup lang="ts">
 import AdminQuickActions from '@/Components/admin/AdminQuickActions.vue';
 import AdminStatsGrid from '@/Components/admin/AdminStatsGrid.vue';
+import RecentErrorsPanel, { type RecentErrors } from '@/Components/admin/RecentErrorsPanel.vue';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue';
 import { Head, Link } from '@inertiajs/vue3';
 
@@ -46,5 +48,6 @@ interface Stats {
 
 defineProps<{
     stats: Stats;
+    recentErrors: RecentErrors | null;
 }>();
 </script>

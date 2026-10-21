@@ -7,9 +7,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Requests\DeleteApiMediaRequest;
 use App\Http\Requests\StoreApiMediaRequest;
 use App\Services\ImageService;
+use App\Support\ErrorReference;
 use Exception;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 final class MediaController extends BaseApiController
@@ -38,9 +38,7 @@ final class MediaController extends BaseApiController
                 'original_name' => $file->getClientOriginalName(),
             ]);
         } catch (Exception $e) {
-            Log::error('Media upload failed: '.$e->getMessage());
-
-            return $this->error('Upload failed: '.$e->getMessage(), 422);
+            return $this->error(ErrorReference::report($e, 'Upload failed on the server.'), 500);
         }
     }
 
@@ -55,9 +53,7 @@ final class MediaController extends BaseApiController
 
             return $this->success(message: 'File deleted successfully');
         } catch (Exception $e) {
-            Log::error('Media deletion failed: '.$e->getMessage());
-
-            return $this->error('Deletion failed: '.$e->getMessage(), 422);
+            return $this->error(ErrorReference::report($e, 'Deletion failed on the server.'), 500);
         }
     }
 }

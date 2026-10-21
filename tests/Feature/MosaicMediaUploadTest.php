@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use App\Models\Mosaic;
 use App\Models\User;
+use App\Services\ImageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 
@@ -131,29 +133,34 @@ it('handles upload errors gracefully', function (): void {
     $this->actingAs($this->user);
 
     // Mock ImageService to throw an exception
-    $this->mock(\App\Services\ImageService::class, function (MockInterface $mock): void {
+    $this->mock(ImageService::class, function (MockInterface $mock): void {
         $mock->shouldReceive('storeImage')
-            ->andThrow(new \Exception('Storage failed'));
+            ->andThrow(new Exception('Storage failed'));
     });
 
     $file = UploadedFile::fake()->image('test.jpg');
+
+    Exceptions::fake();
 
     $response = $this->postJson(route('mosaics.media.upload', $this->mosaic), [
         'media' => $file,
     ]);
 
-    $response->assertStatus(422)
-        ->assertJson([
-            'success' => false,
-            'message' => 'Upload failed: Storage failed',
-        ]);
+    // The user gets a safe message plus a reference; the real error goes to
+    // the exception handler (Telescope/logs) instead of the response body.
+    $response->assertStatus(500)
+        ->assertJsonPath('success', false)
+        ->assertJsonStructure(['reference']);
+    expect($response->json('message'))->not->toContain('Storage failed')
+        ->toContain($response->json('reference'));
+    Exceptions::assertReported(fn (Exception $e): bool => $e->getMessage() === 'Storage failed');
 });
 
 it('returns webp url when available', function (): void {
     $this->actingAs($this->user);
 
     // Mock ImageService to return WebP URL
-    $this->mock(\App\Services\ImageService::class, function (MockInterface $mock): void {
+    $this->mock(ImageService::class, function (MockInterface $mock): void {
         $mock->shouldReceive('storeImage')
             ->andReturn([
                 'url' => 'https://example.com/image.jpg',

@@ -1,4 +1,5 @@
-import { router } from '@inertiajs/vue3';
+import type { PageProps } from '@/types';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useCsrfToken } from './useCsrfToken';
 
@@ -21,6 +22,25 @@ export interface UploadConfig {
     refreshParams?: Record<string, any>;
 }
 
+/** Per-file upload cap the server actually enforces, from the shared plan prop. */
+const serverMaxUploadMb = (): number => {
+    try {
+        return usePage<PageProps>().props.plan?.max_upload_mb ?? 20;
+    } catch {
+        return 20;
+    }
+};
+
+/** Prefer the server's own message (it carries an error reference on 5xx). */
+const serverMessage = (responseText: string): string | null => {
+    try {
+        const data = JSON.parse(responseText);
+        return typeof data?.message === 'string' && data.message !== '' ? data.message : null;
+    } catch {
+        return null;
+    }
+};
+
 export function useUpload() {
     const uploading = ref(false);
     const uploadQueue = ref<UploadItem[]>([]);
@@ -38,8 +58,11 @@ export function useUpload() {
         uploadQueue.value.push(...newUploads);
         uploading.value = true;
 
-        // Process each file individually
-        for (const uploadItem of newUploads) {
+        // Mutate the reactive proxies from the queue, not the plain objects
+        // above, or status/progress/error changes never reach the UI.
+        const queuedItems = uploadQueue.value.slice(-newUploads.length);
+
+        for (const uploadItem of queuedItems) {
             await uploadSingleFile(uploadItem, config);
         }
     };
@@ -254,7 +277,7 @@ export function useUpload() {
                         // If JSON parsing fails, try to extract error from response text
                         const responseText = xhr.responseText;
                         if (responseText.includes('exceed') || responseText.includes('max')) {
-                            handleError('File size exceeds the maximum limit of 1.99MB. Please compress or resize your image before uploading.');
+                            handleError(`This file is larger than the ${serverMaxUploadMb()} MB limit. Please export a smaller version and try again.`);
                         } else {
                             handleError('Upload failed with validation errors. Please check your file and try again.');
                         }
@@ -263,16 +286,18 @@ export function useUpload() {
                 } else if (xhr.status === 413) {
                     // Payload Too Large - server rejected before reaching Laravel (Nginx limit)
                     handleError(
-                        `File "${file.name}" exceeds the server's maximum file size limit (1.99MB). Please compress or resize your image before uploading.`
+                        `"${file.name}" is larger than the ${serverMaxUploadMb()} MB limit. Please export a smaller version and try again.`
                     );
                     resolve(); // Don't reject, we've handled the error
                 } else {
                     // Provide more context for other HTTP errors
                     let errorMessage = `Upload failed (HTTP ${xhr.status})`;
                     if (xhr.status >= 500) {
-                        errorMessage = 'Server error occurred. Please try again in a moment.';
+                        errorMessage =
+                            serverMessage(xhr.responseText) ??
+                            'Something went wrong on our side. Please try again in a moment.';
                     } else if (xhr.status === 0) {
-                        errorMessage = `File "${file.name}" may be too large or network connection was lost. Maximum size is 1.99MB.`;
+                        errorMessage = `"${file.name}" didn't reach the server. It may be over the ${serverMaxUploadMb()} MB limit, or the connection dropped.`;
                     } else {
                         errorMessage = `Upload failed with status ${xhr.status}. Please try again.`;
                     }
@@ -285,7 +310,7 @@ export function useUpload() {
                 // Network-level error (not HTTP response error)
                 // This often happens with file size issues at the server level
                 handleError(
-                    `Network error uploading "${file.name}". This may be due to file size exceeding 1.99MB, network issues, or server limits. Please check your file size and connection.`
+                    `Network error uploading "${file.name}". Check your connection and try again (files can be up to ${serverMaxUploadMb()} MB).`
                 );
                 resolve(); // Don't reject, we've handled the error
             });

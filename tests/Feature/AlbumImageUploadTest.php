@@ -79,9 +79,21 @@ it('prevents unauthorized user from uploading to album', function (): void {
         'images' => [$file],
     ]);
 
-    // In this specific case, the validation/authorization flow returns 422
-    // The important thing is that the unauthorized user cannot upload
-    $response->assertStatus(422);
+    $response->assertForbidden();
+    expect($otherAlbum->images()->count())->toBe(0);
+});
+
+it('prevents a user from reordering another user\'s album', function (): void {
+    $otherUser = User::factory()->create();
+    $otherAlbum = Album::factory()->create(['user_id' => $otherUser->id]);
+    $first = AlbumImage::factory()->create(['album_id' => $otherAlbum->id, 'order' => 0]);
+    AlbumImage::factory()->create(['album_id' => $otherAlbum->id, 'order' => 1]);
+
+    $this->actingAs($this->user)
+        ->patch(route('albums.images.reorder', $otherAlbum), ['from_index' => 0, 'to_index' => 1])
+        ->assertForbidden();
+
+    expect($first->fresh()->order)->toBe(0);
 });
 
 it('prevents guest from uploading images', function (): void {
@@ -278,4 +290,19 @@ it('validates url for video upload', function (): void {
 
     $response->assertRedirect()
         ->assertSessionHasErrors(['url']);
+});
+
+it('explains when the server rejected an image for being too large', function (): void {
+    $tooBig = new UploadedFile(
+        UploadedFile::fake()->image('big-camera.jpg')->getPathname(),
+        'big-camera.jpg',
+        'image/jpeg',
+        UPLOAD_ERR_INI_SIZE,
+        true,
+    );
+
+    $this->actingAs($this->user)
+        ->postJson(route('albums.images.store', $this->album), ['images' => [$tooBig]])
+        ->assertStatus(422)
+        ->assertJsonPath('errors', fn (array $errors): bool => str_contains($errors['images.0'][0], 'larger than the server accepts'));
 });

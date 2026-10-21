@@ -12,6 +12,7 @@ use App\Models\Album;
 use App\Models\AlbumImage;
 use App\Services\AlbumService;
 use App\Services\ImageService;
+use App\Support\ErrorReference;
 use Exception;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
@@ -32,9 +33,9 @@ final class AlbumImageController
 
     public function store(StoreAlbumImagesRequest $request, Album $album): JsonResponse|RedirectResponse
     {
-        try {
-            $this->authorize('update', $album);
+        $this->authorize('update', $album);
 
+        try {
             $fileCount = count($request->file('images'));
             $album->images()->increment('order', $fileCount);
 
@@ -74,16 +75,17 @@ final class AlbumImageController
                 'images' => $uploadedImages,
             ]);
         } catch (Exception $e) {
-            Log::error('Upload error: '.$e->getMessage());
+            $message = ErrorReference::report($e, 'We couldn\'t save this image. Please try again in a moment.');
 
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Error uploading image: '.$e->getMessage(),
-                ], 422);
+                    'message' => $message,
+                    'reference' => ErrorReference::current(),
+                ], 500);
             }
 
-            return back()->with('error', 'Error uploading images: '.$e->getMessage());
+            return back()->with('error', $message);
         }
     }
 
@@ -140,11 +142,7 @@ final class AlbumImageController
                 'message' => 'Item deleted successfully',
             ]);
         } catch (Exception $e) {
-            Log::error('Failed to delete image: '.$e->getMessage());
-
-            return back()->withErrors([
-                'message' => 'Failed to delete item: '.$e->getMessage(),
-            ]);
+            return back()->with('error', ErrorReference::report($e, 'We couldn\'t delete this item. Please try again in a moment.'));
         }
     }
 
@@ -159,18 +157,14 @@ final class AlbumImageController
             strpos($url, 'vimeo.com') !== false;
     }
 
-    public function reorder(ReorderAlbumImagesRequest $request, ?Album $album = null): RedirectResponse
+    public function reorder(ReorderAlbumImagesRequest $request, Album $album): RedirectResponse
     {
-        if (! $album && $request->has('album_id')) {
-            $album = Album::findOrFail($request->album_id);
-        }
+        $this->authorize('update', $album);
 
         $fromIndex = $request->integer('from_index');
         $toIndex = $request->integer('to_index');
 
-        $albumId = $album ? $album->id : $request->album_id;
-
-        $images = AlbumImage::where('album_id', $albumId)
+        $images = AlbumImage::where('album_id', $album->id)
             ->orderBy('order')
             ->get();
 
@@ -188,7 +182,7 @@ final class AlbumImageController
             }
         });
 
-        $album = $this->albumService->getById($albumId, false);
+        $album = $this->albumService->getById($album, false);
 
         return back()->with([
             'Album' => $album,
@@ -203,9 +197,9 @@ final class AlbumImageController
     {
         Log::info('Incoming video request data:', $request->all());
 
-        try {
-            $this->authorize('update', $album);
+        $this->authorize('update', $album);
 
+        try {
             $album->images()->increment('order', 1);
 
             $thumbnailResult = $this->imageService->storeVideoThumbnail(
@@ -238,14 +232,7 @@ final class AlbumImageController
                 'message' => 'Video added successfully',
             ]);
         } catch (Exception $e) {
-            Log::error('Error in AlbumImageController@storeVideo:', [
-                'message' => $e->getMessage(),
-                'trace' => $e->getTraceAsString(),
-            ]);
-
-            return back()->withErrors([
-                'message' => 'Error adding video: '.$e->getMessage(),
-            ]);
+            return back()->with('error', ErrorReference::report($e, 'We couldn\'t add this video. Please check the link and try again.'));
         }
     }
 }

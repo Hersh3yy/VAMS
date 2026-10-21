@@ -55,7 +55,7 @@ it('prevents adding images to other users albums', function (): void {
         'images' => [$file],
     ]);
 
-    $response->assertRedirect();
+    $response->assertForbidden();
     $this->assertDatabaseMissing('album_images', [
         'album_id' => $otherAlbum->id,
     ]);

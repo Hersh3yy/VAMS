@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Models\User;
-use App\Services\Plans\PlanLimitService;
+use App\Http\Requests\Concerns\HasPlanUploadLimit;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class StoreAlbumImagesRequest extends FormRequest
 {
+    use HasPlanUploadLimit;
+
     public function authorize(): bool
     {
         return true;
@@ -18,9 +19,9 @@ final class StoreAlbumImagesRequest extends FormRequest
     /**
      * @return array<string, list<string>>
      */
-    public function rules(PlanLimitService $planLimitService): array
+    public function rules(): array
     {
-        $maxUploadKb = $this->maxUploadSizeKb($planLimitService);
+        $maxUploadKb = $this->planUploadLimitKb();
 
         return [
             'images' => ['required', 'array'],
@@ -33,7 +34,7 @@ final class StoreAlbumImagesRequest extends FormRequest
      */
     public function messages(): array
     {
-        $maxUploadKb = $this->maxUploadSizeKb($this->container->make(PlanLimitService::class));
+        $maxUploadKb = $this->planUploadLimitKb();
 
         return [
             'images.required' => 'Please select at least one image to upload.',
@@ -41,19 +42,10 @@ final class StoreAlbumImagesRequest extends FormRequest
             'images.*.required' => 'One or more image files are missing.',
             'images.*.file' => 'The uploaded file failed to upload. This may be due to file size limits, network issues, or unsupported file type.',
             'images.*.max' => 'Each image must be '.round($maxUploadKb / 1024).'MB or smaller on your current plan.',
+            // PHP rejected the file before Laravel saw it (upload_max_filesize).
+            'images.*.uploaded' => 'This image is larger than the server accepts ('.ini_get('upload_max_filesize').'B per file). Try a smaller export.',
             'images.*.mimes' => 'The file must be one of: jpeg, png, jpg, gif, webp, heic, heif. Detected type: :attribute',
             'images.*.image' => 'All files must be valid images (jpeg, png, jpg, gif, etc.).',
         ];
-    }
-
-    private function maxUploadSizeKb(PlanLimitService $planLimitService): int
-    {
-        $user = $this->user();
-
-        if (! $user instanceof User) {
-            abort(401);
-        }
-
-        return $planLimitService->maxUploadSizeKb($user);
     }
 }

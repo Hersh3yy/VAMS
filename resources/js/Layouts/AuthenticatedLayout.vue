@@ -5,7 +5,7 @@ import Navbar from '@/Components/layout/Navbar.vue';
 import { useUserTheme } from '@/composables/shared/useUserTheme';
 import type { PageProps } from '@/types';
 import { usePage } from '@inertiajs/vue3';
-import { provide, ref, watch } from 'vue';
+import { onMounted, provide, ref, watch } from 'vue';
 
 const showingNavigationDropdown = ref(false);
 const errorModal = ref<InstanceType<typeof ErrorModal> | null>(null);
@@ -26,6 +26,14 @@ provide('showError', showError);
 // Surface server-flashed errors (e.g. plan limit reached) app-wide without
 // every page needing its own display logic.
 const page = usePage<PageProps>();
+
+// A redirect to another page mounts a fresh layout with the error already
+// set, so check on mount too; the watcher covers visits that reuse the page.
+onMounted(() => {
+    if (page.props.flash?.error) {
+        showError(page.props.flash.error);
+    }
+});
 
 watch(
     () => page.props.flash?.error,

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Contracts\EntityServiceContract;
 use App\Models\BaseEntity;
 use App\Services\Plans\PlanLimitService;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -30,7 +31,7 @@ abstract class BaseEntityController extends BaseController
     abstract protected function getEntityModelClass(): string;
 
     /**
-     * @return class-string
+     * @return class-string<FormRequest>
      */
     abstract protected function getFormRequestClass(): string;
 
@@ -66,6 +67,12 @@ abstract class BaseEntityController extends BaseController
     {
         return [];
     }
+
+    /**
+     * Hook for work that needs the persisted entity, such as storing
+     * uploads under its id.
+     */
+    protected function afterCreate(BaseEntity $entity, Request $request): void {}
 
     /**
      * @param  list<string>  $keys
@@ -106,9 +113,11 @@ abstract class BaseEntityController extends BaseController
 
     public function store(Request $request): RedirectResponse
     {
-        $formRequestClass = $this->getFormRequestClass();
-        $formRequest = new $formRequestClass;
-        $validated = $request->validate($formRequest->rules());
+        // Resolving a FormRequest from the container runs its authorize(),
+        // rules() and messages() against the current request.
+        $formRequest = app($this->getFormRequestClass());
+        assert($formRequest instanceof FormRequest);
+        $validated = $formRequest->validated();
 
         $resource = $this->getRelationshipName();
 
@@ -124,6 +133,8 @@ abstract class BaseEntityController extends BaseController
             'description' => $validated['description'] ?? null,
             ...$this->extraCreationAttributes($validated),
         ]);
+
+        $this->afterCreate($entity, $request);
 
         return $this->redirectWithSuccess(
             $this->getRouteNamePrefix().'.show',

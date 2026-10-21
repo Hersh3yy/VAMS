@@ -6,12 +6,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Services\ImageService;
+use App\Support\ErrorReference;
 use Exception;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redirect;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -136,9 +136,7 @@ final class ProfileController
 
             return Redirect::route('profile.edit')->with('status', 'logo-updated');
         } catch (Exception $e) {
-            Log::error('Error uploading logo: '.$e->getMessage());
-
-            return Redirect::route('profile.edit')->with('error', 'Failed to upload logo.');
+            return Redirect::route('profile.edit')->with('error', ErrorReference::report($e, 'We couldn\'t upload your logo. Please try again in a moment.'));
         }
     }
 

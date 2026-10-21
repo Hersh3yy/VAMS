@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\HasPlanUploadLimit;
 use App\Models\Album;
 
 class UpdateAlbumRequest extends BaseEntityRequest
 {
+    use HasPlanUploadLimit;
+
     /**
      * Get the entity model class name
      */
@@ -29,7 +32,7 @@ class UpdateAlbumRequest extends BaseEntityRequest
         $baseRules['description'] = ['nullable', 'string'];
 
         // Add update-specific rules
-        $baseRules['cover_image'] = ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:10240'];
+        $baseRules['cover_image'][] = 'max:'.$this->planUploadLimitKb();
         $baseRules['selected_cover_image_id'] = ['nullable', 'exists:album_images,id'];
         $baseRules['published'] = ['nullable', 'boolean'];
 

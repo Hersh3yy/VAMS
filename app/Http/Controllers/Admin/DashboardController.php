@@ -6,12 +6,13 @@ namespace App\Http\Controllers\Admin;
 
 use App\Models\Album;
 use App\Models\User;
+use App\Services\Monitoring\RecentErrors;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController
 {
-    public function index(): Response
+    public function index(RecentErrors $recentErrors): Response
     {
         $stats = [
             'total_users' => User::count(),
@@ -22,6 +23,7 @@ class DashboardController
 
         return Inertia::render('Admin/Dashboard', [
             'stats' => $stats,
+            'recentErrors' => $recentErrors->summary(),
         ]);
     }
 }

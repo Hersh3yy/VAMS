@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
-use App\Models\User;
-use App\Services\Plans\PlanLimitService;
+use App\Http\Requests\Concerns\HasPlanUploadLimit;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class UpdateAlbumImageRequest extends FormRequest
 {
+    use HasPlanUploadLimit;
+
     public function authorize(): bool
     {
         return true;
@@ -18,9 +19,9 @@ final class UpdateAlbumImageRequest extends FormRequest
     /**
      * @return array<string, list<string>>
      */
-    public function rules(PlanLimitService $planLimitService): array
+    public function rules(): array
     {
-        $maxUploadKb = $this->maxUploadSizeKb($planLimitService);
+        $maxUploadKb = $this->planUploadLimitKb();
 
         return [
             'title' => ['nullable', 'string', 'max:255'],
@@ -33,16 +34,5 @@ final class UpdateAlbumImageRequest extends FormRequest
             'image' => ['nullable', 'file', 'mimes:jpeg,png,jpg,gif,webp,heic,heif', "max:{$maxUploadKb}"],
             'published' => ['nullable', 'boolean'],
         ];
-    }
-
-    private function maxUploadSizeKb(PlanLimitService $planLimitService): int
-    {
-        $user = $this->user();
-
-        if (! $user instanceof User) {
-            abort(401);
-        }
-
-        return $planLimitService->maxUploadSizeKb($user);
     }
 }

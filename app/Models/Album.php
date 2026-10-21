@@ -44,7 +44,7 @@ class Album extends BaseEntity
         return [
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'cover_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif'],
+            'cover_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp'],
             'published' => ['nullable', 'boolean'],
         ];
     }
@@ -58,8 +58,7 @@ class Album extends BaseEntity
             'title.required' => 'The album title is required.',
             'title.max' => 'The album title cannot be longer than 255 characters.',
             'cover_image.image' => 'The cover image must be a valid image file.',
-            'cover_image.max' => 'The cover image cannot be larger than 5MB.',
-            'cover_image.mimes' => 'The cover image must be a jpeg, png, jpg or gif file.',
+            'cover_image.mimes' => 'The cover image must be a jpeg, png, jpg, gif or webp file.',
         ];
     }
 
