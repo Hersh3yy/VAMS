@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         // Entry types (admin-defined types like "I AM", "Blog Post", etc.)
-        Schema::create('entry_types', function (Blueprint $table): void {
+        $this->createIfMissing('entry_types', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->string('name'); // "I AM", "Blog Post", "Recipe", etc.
             $table->string('slug')->unique(); // "i-am", "blog-post", "recipe"
@@ -25,12 +25,14 @@ return new class extends Migration
         });
 
         // Add permissions column to users table
-        Schema::table('users', function (Blueprint $table): void {
-            $table->json('entry_type_permissions')->nullable()->after('api_key'); // Which entry types user can access
-        });
+        if (! Schema::hasColumn('users', 'entry_type_permissions')) {
+            Schema::table('users', function (Blueprint $table): void {
+                $table->json('entry_type_permissions')->nullable()->after('api_key'); // Which entry types user can access
+            });
+        }
 
         // Entries - user-created content based on entry types
-        Schema::create('entries', function (Blueprint $table): void {
+        $this->createIfMissing('entries', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('user_id')->constrained()->onDelete('cascade');
             $table->foreignUuid('entry_type_id')->constrained()->onDelete('cascade');
@@ -47,7 +49,7 @@ return new class extends Migration
         });
 
         // Entry images (for entry types that have image fields)
-        Schema::create('entry_images', function (Blueprint $table): void {
+        $this->createIfMissing('entry_images', function (Blueprint $table): void {
             $table->uuid('id')->primary();
             $table->foreignUuid('entry_id')->constrained()->onDelete('cascade');
             $table->string('field_name'); // which field this image belongs to
@@ -76,5 +78,15 @@ return new class extends Migration
         });
 
         Schema::dropIfExists('entry_types');
+    }
+
+    /**
+     * Re-runnable: skip tables that already exist instead of failing.
+     */
+    private function createIfMissing(string $table, Closure $callback): void
+    {
+        if (! Schema::hasTable($table)) {
+            Schema::create($table, $callback);
+        }
     }
 };

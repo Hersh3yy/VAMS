@@ -13,13 +13,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('albums', function (Blueprint $table): void {
-            $table->boolean('published')->default(true)->after('order');
-        });
+        if (! Schema::hasColumn('albums', 'published')) {
+            Schema::table('albums', function (Blueprint $table): void {
+                $table->boolean('published')->default(true)->after('order');
+            });
+        }
 
-        Schema::table('album_images', function (Blueprint $table): void {
-            $table->boolean('published')->default(true)->after('order');
-        });
+        if (! Schema::hasColumn('album_images', 'published')) {
+            Schema::table('album_images', function (Blueprint $table): void {
+                $table->boolean('published')->default(true)->after('order');
+            });
+        }
     }
 
     /**

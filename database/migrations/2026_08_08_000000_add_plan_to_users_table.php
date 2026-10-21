@@ -13,6 +13,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (Schema::hasColumn('users', 'plan')) {
+            return;
+        }
+
         Schema::table('users', function (Blueprint $table): void {
             $table->string('plan')->default('free')->after('is_approved');
         });

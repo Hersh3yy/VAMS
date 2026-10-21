@@ -17,6 +17,9 @@ trait HasPlan
 {
     public function plan(): Plan
     {
-        return Plan::for($this->plan ?? null);
+        // Read the raw attribute: `$this->plan` falls through to this very
+        // method (and throws) whenever the row has no `plan` key, e.g. when
+        // the column's migration hasn't run yet.
+        return Plan::for($this->getAttributes()['plan'] ?? null);
     }
 }
