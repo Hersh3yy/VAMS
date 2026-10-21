@@ -11,11 +11,11 @@
 
 **What it is** · Laravel headless CMS. Albums, mosaics, and user-defined Entry Types, read over an API-key API. It is the backend for the Shawn York portfolio, benjamingijzel.nl, and the image-colors app.
 **Stack** · Laravel 13 · PHP 8.5 · PostgreSQL · Inertia + Vue 3 · Sanctum · Docker (multi-stage, nginx + php-fpm + supervisor)
-**Status** · 🟢 Live on DigitalOcean from `main`: Laravel 13 on PHP 8.4 (pinned for the buildpack), API-key read and write API, ADE Planner data and commands (`ade:sync`, `ade:topics`, `ade:venues`, `ade:prices`, `ade:export`), 288 tests green at last run (3 skipped).
+**Status** · 🟢 Live on DigitalOcean from `main`: Laravel 13 on PHP 8.4 (pinned for the buildpack), API-key read and write API, ADE Planner data and commands (`ade:sync`, `ade:topics`, `ade:venues`, `ade:prices`, `ade:export`), 294 tests green (3 skipped). ADE parties carry `vibe` (club/laid-back) and `size` from the classifier.
 **Repo** · `github.com/Hersh3yy/VAMS` · single branch `main` (old branches deleted; `AI-REFACTOR` kept as tag `archive/AI-REFACTOR`)
 **Hosting** · DigitalOcean App Platform app `sea-lion-app` at `https://app.use-vams.me` (CNAME to `sea-lion-app-h6f2o.ondigitalocean.app`), auto-deploys `main` with the Heroku PHP buildpack (`heroku-php-apache2 public/`, port 8080, TCP check), not the Dockerfile · Laravel Cloud is not used · Coolify on a VPS still planned
 **ClickUp** · list `901508387774`
-**Last assessed** · 2026-10-14 (re-assessment pass: clean tree, all pushed; caught the Guide up to the `ade:prices` / `ade-usage` work. Tests not re-run — Docker daemon down)
+**Last assessed** · 2026-10-21 (ADE day 1)
 
 ---
 
@@ -29,6 +29,14 @@ docker compose exec api php artisan db:seed --class=ImageColorsSeeder   # image-
 docker compose exec api php artisan test
 ```
 Watch out: the currently running `vams-api` container reads a `.env` that points `DB_HOST` at the production DigitalOcean database, not a local one. Artisan against it hits prod. Treat it as read-only unless you mean it.
+
+ADE routine on the host (prod DB): `php artisan ade:sync --reuse-pages` (30–45 min; sets its own 1G memory limit, retries slow ADE pages) → `ade:prices` → `ade:topics --missing=storage/app/ade-topics-todo.jsonl` (Claude classifies, then `ade:topics <file>`) → `ade:venues` → `ade:export ../hiren-ninja/server/assets/ade-planner/snapshot.json`, then commit + push hiren-ninja (the site reads that snapshot first during ADE week).
+
+### New machine (e.g. the personal laptop)
+1. Clone `Hersh3yy/VAMS` next to hiren-ninja in `~/Documents/koala/`; PHP 8.4 + Composer (`composer install`), `npm install` (playwright-core is used by hiren-ninja's IG scripts).
+2. `.env` from the old laptop by password manager or AirDrop, never chat or git: it holds the prod DB and DO Spaces keys.
+3. DigitalOcean → Databases → Settings → Trusted sources: add the new network's public IP (`curl -s https://api.ipify.org`). Without it every artisan command times out (`SQLSTATE[08006] ... timeout expired`). This bit us on 13 Oct when the Mac's network changed.
+4. Check: `php artisan tinker --execute='echo App\Models\User::count();'`.
 
 ## Status
 
@@ -135,6 +143,14 @@ Worst first.
 ## Diary
 
 <!-- Newest first. One entry per working session. Terse, factual, honest. Append only. -->
+
+### 2026-10-21 — ADE week: prices, vibe and size, usage counters, sturdier sync
+- `ade:prices` (Weeztix shop API + Resident Advisor GraphQL): lowest ticket on sale → `priceFrom`/`priceSource`/`priceCheckedAt`, rechecked after 12 h, kept by `ade:sync`; 186 of 202 checkable events priced on 15 Oct. Other shops (Celebratix, Ticketmaster, Fourvenues, Shotgun) block bots.
+- Classifier: parties get `vibe` (laid-back for concert halls, churches, museums, listening, "Beyond the Dancefloor"; club when ADE says club night or it runs past 03:00) and `size` (ADE venue labels, copied per venue; 83% coverage). 119 of 1,030 parties laid-back.
+- `POST /api/ade-planner/stats` takes `features` → one draft `ade-usage` entry per Amsterdam day with counters (`ade-qr-scan`, `ade-map-open`, `ade-search-failed:<reason>`, ...). Seeder adds the type.
+- `ade:sync` died silently twice: 128M memory with ~4,900 artists (fatal hidden on the progress-bar line) and DNS drops on ADE's slow persons list (~12 s/page). Now `ini_set('memory_limit','1G')`, 60 s timeout, retries 2/5/15/30 s.
+- Resyncs 13, 15 and 21 Oct (1,804 events, 4,968 artists on 15 Oct). Test searches of mine on 13 Oct marked `example` and their artist counts taken back.
+- Side issue spotted: the test suite uploads real files to the `bengijzel` Spaces bucket (task chip created, not fixed here).
 
 ### 2026-10-14 — re-assessment pass, Guide catch-up on ADE pricing
 - Assessment only, no app-code changes. `main` is clean and 0 ahead / 0 behind `origin/main`: everything is pushed. Docker daemon is down, so the test suite was not re-run (still 288 green at the last run).
