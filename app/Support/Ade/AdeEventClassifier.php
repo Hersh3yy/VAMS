@@ -18,13 +18,14 @@ final class AdeEventClassifier
     /** ADE labels first, then title keywords for events ADE tagged loosely. */
     private const KIND_RULES = [
         'talks' => [['Keynotes, Talks & Panels', 'Indepth'], '/\b(talks?|panel|keynote|in conversation|q&a|interview)\b/i'],
-        'masterclasses' => [['Masterclasses', 'Get into session'], '/master ?class|workshop/i'],
-        'gear' => [['Brand demo', 'Gear'], '/\bgear\b|meet the makers|synth|\bdemos?\b|try.?out|hands.?on|modular/i'],
+        // ADE Lab's "On Track" programme: mentor groups, kick-offs, demo pitches.
+        'masterclasses' => [['Masterclasses', 'Get into session', 'Lab On Track'], '/master ?class|workshop|mentor|demo ?pitch/i'],
+        'gear' => [['Brand demo', 'Gear'], '/\bgear\b|meet the makers|synth|\bdemos?\b|try.?out|hands.?on|modular|hackspace/i'],
         'listening' => [[], '/listening|playback/i'],
         'showcases' => [["Showcases & Expo's"], '/showcase|\bexpo\b|market|\bfair\b/i'],
         'instore' => [['Instore Session'], '/record store|in-?store|signing|meet (&|and) greet/i'],
         'meet-the' => [['Meet the... Sessions'], null],
-        'networking' => [['Networking events', 'Networking'], '/network|meet.?up|mixer|brunch|breakfast|drinks/i'],
+        'networking' => [['Networking events', 'Networking'], '/network|meet.?up|mixer|brunch|breakfast|drinks|coffee|aperitivo|kick.?off|\bhubs?\b|official opening/i'],
         'art' => [['Exhibitions', 'Audiovisual & Immersive Arts'], '/exhibit|installation|gallery/i'],
         'film' => [['Film & Documentaries'], '/\bfilms?\b|documentar|screening/i'],
         'wellbeing' => [['Wellbeing', 'Sports'], '/yoga|breath|run club|meditat|sauna|sound bath/i'],
@@ -66,7 +67,7 @@ final class AdeEventClassifier
 
     private const LAID_BACK_GENRES = ['Beyond the Dancefloor', 'Ambient', 'Ambient & Listening', 'Classic', 'Contemporary', 'Jazz', 'Experimental'];
 
-    private const LAID_BACK_VENUE = "/concertgebouw|muziekgebouw|carr[eé]|bimhuis|\\beye\\b|stedelijk|rijksmuseum|van gogh|museum|kerk\\b|church|theat|schouwburg|orgelpark|splendor|hermitage|planetarium|bibliotheek|gallery|galerie|felix meritis|de duif|joel\\b/iu";
+    private const LAID_BACK_VENUE = '/concertgebouw|muziekgebouw|carr[eé]|bimhuis|\\beye\\b|stedelijk|rijksmuseum|van gogh|museum|kerk\\b|church|theat|schouwburg|orgelpark|splendor|hermitage|planetarium|bibliotheek|gallery|galerie|felix meritis|de duif|joel\\b/iu';
 
     private const CLUB_TYPES = ['Club nights', 'All night long', 'Warehouses'];
 
@@ -74,8 +75,22 @@ final class AdeEventClassifier
     private const DROP_IN_MINUTES = 240;
 
     /**
+     * What an event is, in the words a visitor uses ("talks and demos", "a party"): the
+     * vocabulary of ADE Planner's Find events box, so it filters without guessing.
+     * An event can be several (a talk with drinks after is talks and networking).
+     */
+    private const WHAT = [
+        'talks' => ['talks', 'interviews', 'masterclasses', 'meet-the'],
+        'demos' => ['gear', 'instore'],
+        'listening' => ['listening'],
+        'networking' => ['networking', 'showcases'],
+        'art' => ['art', 'film'],
+        'wellbeing' => ['wellbeing'],
+    ];
+
+    /**
      * @param  array{title: string, program?: ?string, eventTypes?: list<string>, tags?: list<string>, genres?: list<string>, startsAt?: ?string, endsAt?: ?string, ticketStatus?: ?string}  $event
-     * @return array{kinds: list<string>, intent: string, timeOfDay: string, isParty: bool, access: string, format: string, durationMinutes: ?int, vibe: ?string, size: ?string}
+     * @return array{kinds: list<string>, what: list<string>, intent: string, timeOfDay: string, startWindow: string, isParty: bool, access: string, format: string, durationMinutes: ?int, vibe: ?string, size: ?string}
      */
     public static function classify(array $event): array
     {
@@ -86,8 +101,10 @@ final class AdeEventClassifier
 
         return [
             'kinds' => $kinds,
+            'what' => self::what($kinds, $isParty),
             'intent' => $isParty ? 'party' : self::intent($kinds),
             'timeOfDay' => $timeOfDay,
+            'startWindow' => self::startWindow($event['startsAt'] ?? null, $timeOfDay),
             'isParty' => $isParty,
             'access' => match (true) {
                 self::isLabDiscovery($event) => 'free',
@@ -104,6 +121,40 @@ final class AdeEventClassifier
             'vibe' => $isParty ? self::vibe($event) : null,
             'size' => self::size($event),
         ];
+    }
+
+    /**
+     * @param  list<string>  $kinds
+     * @return list<string> 'parties', 'talks', 'demos', 'listening', 'networking', 'art', 'wellbeing'
+     */
+    public static function what(array $kinds, bool $isParty): array
+    {
+        $what = $isParty ? ['parties'] : [];
+        foreach (self::WHAT as $label => $members) {
+            if (array_intersect($members, $kinds) !== []) {
+                $what[] = $label;
+            }
+        }
+
+        return $what;
+    }
+
+    /**
+     * When it starts, in the planner's three windows: 'daytime' (06:00-18:00), 'evening'
+     * (18:00-22:00), 'late' (22:00-06:00, so a 01:00 start is still tonight); 'all-day' or 'tba'.
+     */
+    public static function startWindow(?string $startsAt, string $timeOfDay): string
+    {
+        if (! $startsAt || in_array($timeOfDay, ['tba', 'all-day'], true)) {
+            return $timeOfDay === 'all-day' ? 'all-day' : 'tba';
+        }
+        $hour = (int) CarbonImmutable::parse($startsAt)->setTimezone('Europe/Amsterdam')->format('G');
+
+        return match (true) {
+            $hour >= 6 && $hour < 18 => 'daytime',
+            $hour >= 18 && $hour < 22 => 'evening',
+            default => 'late',
+        };
     }
 
     /** 'laid-back' (concert, museum, church, listening) or 'club' (a regular party). */
@@ -163,6 +214,10 @@ final class AdeEventClassifier
         }
         if (in_array('meet-the', $kinds, true)) {
             $kinds = array_diff($kinds, ['networking']);
+        }
+        // ADE Lab Discovery with nothing else to go on is an installation ("Heliotrope by ...").
+        if ($kinds === [] && self::isLabDiscovery($event)) {
+            $kinds = ['art'];
         }
 
         return array_values(array_unique($kinds));

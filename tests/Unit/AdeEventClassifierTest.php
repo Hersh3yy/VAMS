@@ -92,3 +92,25 @@ it('reads venue size from ADE labels', function () use ($base): void {
         ->and(AdeEventClassifier::size(['eventTypes' => ['Warehouses']]))->toBe('large')
         ->and(AdeEventClassifier::size(['eventTypes' => ['Club nights']]))->toBeNull();
 });
+
+it('says what an event is in Find events words', function () use ($base): void {
+    expect(AdeEventClassifier::classify([...$base, 'title' => 'Drumcode', 'eventTypes' => ['Club nights'], 'genres' => ['Techno']])['what'])->toBe(['parties'])
+        ->and(AdeEventClassifier::classify([...$base, 'title' => 'DJ Mag In Conversation: Octo Octa', 'program' => 'pro', 'eventTypes' => []])['what'])->toBe(['talks'])
+        ->and(AdeEventClassifier::classify([...$base, 'title' => 'Brand Demo: Suno Studio', 'eventTypes' => ['Brand demo']])['what'])->toBe(['demos'])
+        ->and(AdeEventClassifier::classify([...$base, 'title' => 'Morning Coffee at the Weeztix Hub', 'program' => 'pro', 'eventTypes' => []])['what'])->toBe(['networking']);
+});
+
+it('classifies ADE Lab tracks and installations that had no kind', function () use ($base): void {
+    expect(AdeEventClassifier::classify([...$base, 'title' => 'Mentor Lab | Producer Track group B3', 'eventTypes' => [], 'tags' => ['Lab On Track']])['kinds'])->toBe(['masterclasses'])
+        ->and(AdeEventClassifier::classify([...$base, 'title' => 'Heliotrope by Heleen Blanken', 'eventTypes' => [], 'tags' => ['Lab Discovery']])['what'])->toBe(['art'])
+        ->and(AdeEventClassifier::classify([...$base, 'title' => 'Music Hackspace Hub - Thursday', 'eventTypes' => [], 'tags' => ['Lab Discovery']])['kinds'])->toContain('gear');
+});
+
+it('puts the start in a daytime, evening or late window', function (): void {
+    $at = fn (string $start): string => AdeEventClassifier::classify(['title' => 'X', 'startsAt' => $start, 'endsAt' => null])['startWindow'];
+    expect($at('2026-10-22T15:00:00+02:00'))->toBe('daytime')
+        ->and($at('2026-10-22T20:00:00+02:00'))->toBe('evening')
+        ->and($at('2026-10-22T23:00:00+02:00'))->toBe('late')
+        ->and($at('2026-10-23T01:00:00+02:00'))->toBe('late')
+        ->and(AdeEventClassifier::classify(['title' => 'X', 'startsAt' => '2026-10-22T00:00:00+02:00', 'endsAt' => '2026-10-22T23:59:00+02:00'])['startWindow'])->toBe('all-day');
+});
