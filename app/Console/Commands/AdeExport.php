@@ -35,6 +35,8 @@ class AdeExport extends Command
             'spotifyId' => $entry->content['spotifyId'] ?? null,
             'adeUrl' => $entry->content['adeUrl'],
             'eventIds' => $entry->content['events'] ?? [],
+            // Planner counters, for "What's left" ranking (how often searches found this artist).
+            'hits' => (int) ($entry->content['hits'] ?? 0),
         ]);
 
         $events = $this->entries('ade-event')->map(fn (Entry $entry): array => [
@@ -59,6 +61,8 @@ class AdeExport extends Command
             'tags' => $entry->content['tags'] ?? null,
             ...array_intersect_key($entry->content, array_flip([
                 'kinds', 'what', 'topics', 'intent', 'timeOfDay', 'startWindow', 'isParty', 'access', 'format', 'durationMinutes', 'series', 'seriesDates', 'priceFrom', 'priceSource', 'vibe', 'size',
+                // Planner counters, for "What's left" ranking.
+                'favorites', 'opens', 'ticketClicks',
             ])),
         ]);
 
