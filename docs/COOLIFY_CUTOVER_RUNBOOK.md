@@ -18,7 +18,7 @@ Hiren's own click list, in order, is at the end: **"Hiren's steps"**.
 |---|---|---|
 | App | `sea-lion-app`, Heroku PHP buildpack, auto-deploys `main`, **does not run migrations** | app `rolanvmsrvx74kscy2wvblwj`, Dockerfile, branch still **`coolify`** (gone from GitHub), running commit `8acdb24` from October, auto-deploy on, `RUN_MIGRATIONS=true`, `/up` health check |
 | URL | `https://app.use-vams.me`, CNAME → `sea-lion-app-h6f2o.ondigitalocean.app` at Porkbun, TTL 600 | `http://rolanvmsrvx74kscy2wvblwj.84.247.178.198.sslip.io` (`/up` 200, but `/api/albums` 500, see next row) |
-| Database | Postgres **17.11**, db `main`, 166 MB (all but ~20 MB is `telescope_entries`) | Postgres **18.4** resource `mexbvg856ha0k8gpbr0b8txr`, db/user `postgres`, internal only. Holds the 30 Oct restore. **The app cannot log in to it**: its `DB_PASSWORD` is still stale (`password authentication failed`, checked today) |
+| Database | Postgres **17.11**, db `main`, 166 MB (all but ~20 MB is `telescope_entries`) | Postgres **18.4** resource `mexbvg856ha0k8gpbr0b8txr`, db/user `postgres`, internal only. Holds **production data as of 2026-12-01 19:49 UTC** (restored that evening on Hiren's go; every count equal to production, Telescope excluded; 18 MB). **The app cannot log in to it**: its `DB_PASSWORD` is still stale (`password authentication failed`, checked today) |
 | DO DB cluster | Also holds `hiren-strapi` (live connections today), `larsvp`, an old `vams` (9 MB) and `defaultdb`. **Never delete the cluster**, only the `main` database | – |
 | Files | Spaces bucket `bengijzel` (ams3); image URLs stored absolute | same bucket. Coolify's key **reads** it (checked today on a recent album image); writing is tested in the rehearsal |
 | Redis | – | resource exists, `exited`; the app uses `database` for cache, session and queue |
@@ -49,6 +49,15 @@ the production DO credentials are the commented `# DB_*` block. (PROJECT.md's
 "Watch out" line saying `.env` points at production is out of date.)
 
 ## What was verified on 2026-12-01
+
+- **Data copied to Coolify** (20:49 Amsterdam, Hiren's go): dump
+  `storage/backups/prod-20261201-204938.dump` (1.9 MB; a copy sits in
+  `~/` on the Coolify host), restored into `mexbvg856ha0k8gpbr0b8txr` with
+  `--exit-on-error`. Every table and sequence equals production except
+  `telescope_*` (excluded): users 7, albums 32, album_images 261, entries
+  8916, entry_types 16, activities 460, sessions 38, migrations 7. DO stays
+  live and is still the real production; this copy goes stale as DO gets
+  writes, and the cutover repeats the restore.
 
 - **Dump**: `storage/backups/prod-20261201-115334.dump`, 1.9 MB, 6 s, with
   `postgres:17-alpine`. sha256 `f648456a…2ec557`.
