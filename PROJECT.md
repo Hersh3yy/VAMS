@@ -28,7 +28,7 @@ docker compose exec api php artisan migrate
 docker compose exec api php artisan db:seed --class=ImageColorsSeeder   # image-colors entry types
 docker compose exec api php artisan test
 ```
-Watch out: the currently running `vams-api` container reads a `.env` that points `DB_HOST` at the production DigitalOcean database, not a local one. Artisan against it hits prod. Treat it as read-only unless you mean it.
+Watch out: the active `DB_*` lines in `.env` point at the local docker Postgres; the production DigitalOcean credentials are the commented `# DB_*` block, exported on demand (see the ADE routine). Anything run with that block exported hits prod. Treat it as read-only unless you mean it. (Checked 2026-12-01.)
 
 ADE routine on the host (prod DB): `php artisan ade:sync --reuse-pages` (30–45 min; sets its own 1G memory limit, retries slow ADE pages) → `ade:prices` → `ade:topics --missing=storage/app/ade-topics-todo.jsonl` (Claude classifies, then `ade:topics <file>`) → `ade:venues` → `ade:export ../hiren-ninja/server/assets/ade-planner/snapshot.json`, then commit + push hiren-ninja (the site reads that snapshot first during ADE week).
 
@@ -143,6 +143,12 @@ Worst first.
 ## Diary
 
 <!-- Newest first. One entry per working session. Terse, factual, honest. Append only. -->
+
+### 2026-12-01 — Coolify cutover made ready to run (nothing on production changed)
+- Re-verified the 30 Oct runbook against today and rewrote `docs/COOLIFY_CUTOVER_RUNBOOK.md`: closes backups, direct-DB users, write window, files, PG 17→18, rollback and after-move gaps, and ends in Hiren's ordered click list. Proposed cutover: Thu 3 Dec 21:30.
+- Production dump `storage/backups/prod-20261201-115334.dump` (1.9 MB) restored into a throwaway PG 18.6: every count equals production except Telescope (excluded). `migrate` has nothing to run. `ImageColorsSeeder` rehearsed on that copy only. The Dockerfile build of `main` boots against it and serves `/up`, `/api/albums`, ADE events.
+- Found: Coolify staging still on branch `coolify` with a stale `DB_PASSWORD` (API 500s there); no backups or S3 storage on the Coolify host; Shawn's portfolio calls the raw `sea-lion-app-h6f2o.ondigitalocean.app` host, so DNS alone would not move it; the DO database cluster also holds `hiren-strapi` and `larsvp`, so only the `main` database may be deleted later; e2 (leaked `APP_KEY`) conflicts with copying DO's key: runbook offers `APP_PREVIOUS_KEYS`.
+- Nothing pushed, no Coolify, DO or DNS change.
 
 ### 2026-10-21 — uploads 404 after the morning deploy (spaces `root` prefix)
 - Report: Itamar's uploads show as empty thumbnails. Prod Telescope had no failed requests from him (it only records failures), so the write path was "succeeding". Boundary from the DB: Shawn's album image at 08:04 UTC serves from Spaces, Hiren's test image at 13:46 UTC is a 404.
