@@ -373,7 +373,18 @@ and reports after each. Expected result after each step in *italics*.
 - *Result: a short report. Anything written on staging is wiped by the final
   restore.*
 
-### Cutover evening (proposed **Thursday 3 Dec 2026, 21:30-22:30**, ~30 minutes)
+### Cutover evening (~30 minutes, a weekday 21:30-22:30; **date not set**)
+
+**The slot waits for the Contabo upgrade decision** (added 2026-12-01). A
+sprint item may upgrade the VPS (possible reboot or disk migration) and
+harden it; that work belongs to the thread "Contabo server: storage instead
+of Dropbox" (firewall, ssh, host and file backups, plan upgrade). Agreed
+order: hardening and host backups → Contabo upgrade if needed → this cutover
+→ the Dropbox move. Pick the evening only once the upgrade is done or ruled
+out. If the host was rebooted or migrated after the rehearsal, repeat R1-R4
+first (the Postgres container IP and the Let's Encrypt state may have
+changed). The VAMS database's backup schedule inside Coolify (Gap 1) stays
+part of this runbook.
 
 - **C1. Coolify** → VAMS app → Domains:
   `https://app.use-vams.me,https://staging.use-vams.me`. Environment:

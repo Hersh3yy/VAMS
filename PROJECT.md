@@ -145,7 +145,7 @@ Worst first.
 <!-- Newest first. One entry per working session. Terse, factual, honest. Append only. -->
 
 ### 2026-12-01 — Coolify cutover made ready to run (nothing on production changed)
-- Re-verified the 30 Oct runbook against today and rewrote `docs/COOLIFY_CUTOVER_RUNBOOK.md`: closes backups, direct-DB users, write window, files, PG 17→18, rollback and after-move gaps, and ends in Hiren's ordered click list. Proposed cutover: Thu 3 Dec 21:30.
+- Re-verified the 30 Oct runbook against today and rewrote `docs/COOLIFY_CUTOVER_RUNBOOK.md`: closes backups, direct-DB users, write window, files, PG 17→18, rollback and after-move gaps, and ends in Hiren's ordered click list. Cutover date not set: it waits for the Contabo upgrade decision (host thread), then runs on a weekday evening 21:30.
 - Production dump `storage/backups/prod-20261201-115334.dump` (1.9 MB) restored into a throwaway PG 18.6: every count equals production except Telescope (excluded). `migrate` has nothing to run. `ImageColorsSeeder` rehearsed on that copy only. The Dockerfile build of `main` boots against it and serves `/up`, `/api/albums`, ADE events.
 - Found: Coolify staging still on branch `coolify` with a stale `DB_PASSWORD` (API 500s there); no backups or S3 storage on the Coolify host; Shawn's portfolio calls the raw `sea-lion-app-h6f2o.ondigitalocean.app` host, so DNS alone would not move it; the DO database cluster also holds `hiren-strapi` and `larsvp`, so only the `main` database may be deleted later; e2 (leaked `APP_KEY`) conflicts with copying DO's key: runbook offers `APP_PREVIOUS_KEYS`.
 - Nothing pushed, no Coolify, DO or DNS change.
