@@ -228,7 +228,7 @@ minutes, which users would notice. Instead:
 - What happens to such a write if nobody acts: it is saved on DO and missing
   on Coolify. For an upload, the file itself is safe in Spaces (shared
   bucket); only the database row is missing. A login on DO just means logging
-  in once more on Coolify.
+  in once more on Coolify (which everyone does anyway with the fresh key).
 - **Catch-up check** (so nothing is lost): 15 minutes after the DNS change,
   and again the next day, list rows on DO changed after the final dump time
   `T` (UTC, printed by the dump command). Copy any by hand (or ask Claude).
@@ -262,27 +262,32 @@ cutover and paste the new pair into Coolify. Hiren knows which key is which.
   Telescope on either side; follow-up: a scheduler program in
   `docker/supervisord.conf` running `telescope:prune`.
 - Job tables: data excluded (empty on DO anyway).
-- `sessions` and `cache` are copied, so logged-in users stay logged in (with
-  the right `APP_KEY`, see below).
+- `sessions` and `cache` are copied (harmless; with the fresh `APP_KEY` the
+  old sessions can no longer be read, so admin users log in once).
 
-## APP_KEY (decision for Hiren)
+## APP_KEY (decided 2026-12-01: fresh key)
 
-Sessions and remember-me cookies are encrypted with `APP_KEY`. PROJECT.md
-item **e2** says the September cryptojacking leaked an `APP_KEY` and says "do
-NOT reuse the leaked one". So:
+PROJECT.md item **e2** says the September cryptojacking leaked an `APP_KEY`,
+so Coolify gets a **fresh key** instead of DO's.
 
-- If DO's `APP_KEY` is **not** the leaked one: copy it into Coolify's
-  `APP_KEY`. Nobody notices anything.
-- If it **is** (or unsure): generate a fresh key on the Mac
-  (`php artisan key:generate --show`, Hiren runs it and keeps the output out
-  of chat), put it in Coolify's `APP_KEY`, and put DO's key in
-  `APP_PREVIOUS_KEYS` (Laravel 13 decrypts with both). Nobody is logged out at
-  cutover; cookies are re-encrypted with the new key as people use the site.
-  After ~30 days delete `APP_PREVIOUS_KEYS`; anyone who has not visited since
-  logs in once. This retires the leaked key without a visible logout.
+What the key protects in this app: the encrypted session cookie, the
+remember-me cookie, the CSRF cookie and signed URLs (the email-verification
+link). What it does **not** touch: API keys (`X-API-Key` is matched as stored
+in `users.api_key`), password hashes (bcrypt), and stored data (no
+`encrypted` casts or `Crypt::` calls). So the client sites, Image Colors and
+hiren.ninja are unaffected.
 
-The app has no `encrypted` casts or `Crypt::` calls, so no stored data depends
-on the key. Claude never reads, prints or moves either value.
+Effect at cutover: everyone logged in to the admin (7 users; in practice
+Hiren, Shawn, Itamar) is logged out once and logs in again. An unused
+email-verification link from before the cutover stops working. Nothing else.
+If a single re-login ever matters, putting DO's key in `APP_PREVIOUS_KEYS`
+avoids it, at the cost of still accepting the leaked key for a while; not
+planned.
+
+Hiren generates the key himself (`php artisan key:generate --show` on the
+Mac, or Coolify's generate button) and pastes it into Coolify. Claude never
+reads, prints or moves it. Rehearse with this same key, so R3's login test
+also proves it.
 
 ## Gap 6 — Rollback
 
@@ -311,8 +316,6 @@ it keeps serving it).
   → delete `main` only** (the cluster also serves `hiren-strapi`, `larsvp`).
   Remove this Mac from the cluster's trusted sources if nothing else on the
   Mac needs it. Delete the `# DO_DB_*` block from `.env`.
-- +30 days (only if the APP_PREVIOUS_KEYS route was taken): delete
-  `APP_PREVIOUS_KEYS` in Coolify, redeploy.
 - Repo docs (Claude, after cutover): PROJECT.md Hosting line, the deploy note
   (Coolify **does** run `migrate --force` on boot, unlike DO), "New machine"
   steps (ssh key instead of DO trusted IP), the "Watch out" line; this
@@ -332,13 +335,13 @@ and reports after each. Expected result after each step in *italics*.
 - **P1. DO** → Apps → `sea-lion-app` → Settings → Source/App spec → turn
   **Autodeploy off**. *The app keeps running; pushes to `main` no longer
   deploy to DO.* (Manual "Deploy" still works if production needs a fix.)
-- **P2. Netlify** → Shawn's portfolio → Environment variables →
-  `PUBLIC_API_URL` = `https://app.use-vams.me` → Deploys → Trigger deploy.
+- **P2. Shawn's portfolio** (Hiren edits it): `PUBLIC_API_URL` =
+  `https://app.use-vams.me` in Netlify's env and the local `.env` →
+  Deploys → Trigger deploy (the value is read at build time).
   *Site looks identical; network tab shows calls to `app.use-vams.me`.* Also
   check benjamingijzel.nl, ItaGil and Image Colors env vars for any
   `ondigitalocean.app` value.
-- **P3. Decide**: APP_KEY route (copy DO's, or new + `APP_PREVIOUS_KEYS`);
-  Image Colors seeder before or after the move (Claude recommends: push `main`
+- **P3. Decide**: Image Colors seeder before or after the move (Claude recommends: push `main`
   after P1, so Coolify builds it, and seed on Coolify right after the final
   restore); and whether the Coolify Spaces key needs rotating (e2).
 - **P4. Coolify** → VAMS app → Configuration → General → Branch: `main` →
@@ -346,8 +349,9 @@ and reports after each. Expected result after each step in *italics*.
 - **P5. Coolify** → VAMS Postgres resource → copy its password → VAMS app →
   Environment Variables → `DB_PASSWORD` → paste → Save. Also save it in the
   password manager (the tunnel needs it). *No deploy yet.*
-- **P6. Coolify** → VAMS app → Environment Variables → `APP_KEY` (and
-  `APP_PREVIOUS_KEYS` if that route) per P3 → Save.
+- **P6. Coolify** → VAMS app → Environment Variables → `APP_KEY` = a fresh
+  key you generate (see "APP_KEY") → Save. *Admin users will log in once
+  after cutover; API clients are unaffected.*
 - **P7. DO Spaces + Coolify**: Gap 1 steps 1-5 (bucket, key, S3 storage,
   schedule, Backup now). *Validate is green; "Backup now" succeeds; a file is
   in `vams-backups`.* Then download that backup file and tell Claude where it
@@ -416,4 +420,3 @@ part of this runbook.
 - **A2.** Paste the Coolify DB password into the `.env` tunnel block (Gap 2).
 - **A3.** +7 days: the DO shutdown in Gap 7 (app destroyed, `main` database
   deleted, cluster kept).
-- **A4.** +30 days: remove `APP_PREVIOUS_KEYS` if used.
