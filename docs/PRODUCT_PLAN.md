@@ -13,10 +13,36 @@ Nothing in the app was changed for this.
 | Timing | Not this sprint. The Coolify cutover comes first. |
 | Name and domain | Keep "VAMS": marketing site on `use-vams.me`, app on `app.use-vams.me`. |
 
-What that means when it is picked up: two kinds of account. Hiren's own
-clients are free (a plan flag, like today's `legacy`), and outside customers
-pay (Free/Pro in `config/plans.php`, Mollie later). With "all of them" as the
-audience, the editor has to work for a non-developer too, not only the API.
+With "all of them" as the audience, the editor has to work for a
+non-developer too, not only the API.
+
+## How accounts really work (Hiren, 2026-12-02)
+
+There are no Free/Pro *features* in practice. What a user gets is the set of
+entry types Hiren made for them (`users.entry_type_permissions`). An account
+is **active or inactive** (`is_approved`) and **legacy or subscription**
+(`plan`).
+
+What the code has today, for comparison: `config/plans.php` defines `free`,
+`legacy` and `pro`, but they only cap counts (albums, mosaics, entries,
+upload size); no plan unlocks or hides a feature. Production: 2 users on
+`legacy`, 5 on `free`, all approved. Entry types are global: `projects` is
+shared by Hiren and Itamar, for example.
+
+## Tier idea (Hiren's "maybe", not decided)
+
+| Tier | What you get | How |
+|---|---|---|
+| Free | Albums (and mosaics) only, no custom entries | sign up, approved |
+| Subscription | Custom entry types, made by Hiren on request | Hiren builds the type and grants it, as today |
+| Higher tier | Make your own entry types, on demand | self-serve entry-type builder |
+| Legacy | Hiren's own clients (Shawn, Benjamin, Itamar): what they have now, free | `plan = legacy` |
+
+Before the higher tier: **solidify the entries model first.** Self-serve
+types cannot be global like today; they need an owner (per account), so one
+customer's change never alters another customer's form. In code terms this
+would make `plans.php` describe features (`custom_entries`,
+`self_serve_types`) next to the count limits.
 
 ---
 
