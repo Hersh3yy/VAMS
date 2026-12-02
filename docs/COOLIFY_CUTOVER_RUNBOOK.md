@@ -388,16 +388,18 @@ and reports after each. Expected result after each step in *italics*.
 
 ### Cutover evening (~30 minutes, a weekday 21:30-22:30; **date not set**)
 
-**The slot waits for the Contabo upgrade decision** (added 2026-12-01). A
-sprint item may upgrade the VPS (possible reboot or disk migration) and
-harden it; that work belongs to the thread "Contabo server: storage instead
-of Dropbox" (firewall, ssh, host and file backups, plan upgrade). Agreed
-order: hardening and host backups → Contabo upgrade if needed → this cutover
-→ the Dropbox move. Pick the evening only once the upgrade is done or ruled
-out. If the host was rebooted or migrated after the rehearsal, repeat R1-R4
-first (the Postgres container IP and the Let's Encrypt state may have
-changed). The VAMS database's backup schedule inside Coolify (Gap 1) stays
-part of this runbook.
+**Upgrade decision made (2026-12-02): no Contabo upgrade is needed.** The
+host thread ("Contabo server: storage instead of Dropbox") patched and
+rebooted the server at 01:56 CET on 2 Dec. Checked after the reboot: the VAMS
+Postgres still holds the 1 Dec copy (7 users, 32 albums, 261 album images,
+8916 entries, 460 activities) and keeps IP 10.0.1.7; the app still fails on
+the stale `DB_PASSWORD` (P5 fixes it; its queue worker went FATAL for the
+same reason and comes back with the redeploy). Docker is held at 28.5.2
+until after the cutover. Still to come from that thread, with notice: moving
+the Coolify UI off port 8000 to its own domain, which changes the Coolify
+URL and the GitHub webhook URL used by auto-deploy. The slot now only waits
+for Hiren's prep (P1-P10) and the rehearsal. The VAMS database's backup
+schedule inside Coolify (Gap 1) stays part of this runbook.
 
 - **C1. Coolify** → VAMS app → Domains:
   `https://app.use-vams.me,https://staging.use-vams.me`. Environment:
