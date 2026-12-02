@@ -144,6 +144,9 @@ Worst first.
 
 <!-- Newest first. One entry per working session. Terse, factual, honest. Append only. -->
 
+### 2026-12-02 — VAMS as a product: decisions recorded, parked
+- The website and product proposal moved here from the hiren.ninja revamp. Hiren's answers: every audience (creatives and B2B), invite-only now, his own clients free and VAMS customers paid, keep the name on `use-vams.me`, not this sprint. Written to `docs/PRODUCT_PLAN.md`. No app change.
+
 ### 2026-12-01 — Coolify cutover made ready to run (nothing on production changed)
 - Re-verified the 30 Oct runbook against today and rewrote `docs/COOLIFY_CUTOVER_RUNBOOK.md`: closes backups, direct-DB users, write window, files, PG 17→18, rollback and after-move gaps, and ends in Hiren's ordered click list. Cutover date not set: it waits for the Contabo upgrade decision (host thread), then runs on a weekday evening 21:30.
 - Production dump `storage/backups/prod-20261201-115334.dump` (1.9 MB) restored into a throwaway PG 18.6: every count equals production except Telescope (excluded). `migrate` has nothing to run. `ImageColorsSeeder` rehearsed on that copy only. The Dockerfile build of `main` boots against it and serves `/up`, `/api/albums`, ADE events.
