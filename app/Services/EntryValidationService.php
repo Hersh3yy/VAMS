@@ -20,7 +20,28 @@ final class EntryValidationService
             throw new ValidationException($validator);
         }
 
-        return $validator->validated();
+        return $this->keepImageItemKeys($entryType->field_config, $content, $validator->validated());
+    }
+
+    /**
+     * validated() keeps only the nested keys that have a rule, so an
+     * image_collection item would lose the url/path the upload put on it and
+     * keep just the declared metadata (alt, caption). The declared keys were
+     * validated above; put each item back whole.
+     */
+    private function keepImageItemKeys(array $fieldConfig, array $content, array $validated): array
+    {
+        foreach ($fieldConfig as $field) {
+            $name = $field['name'] ?? null;
+            if (($field['type'] ?? null) === 'image_collection'
+                && $name !== null
+                && array_key_exists($name, $validated)
+                && is_array($content[$name] ?? null)) {
+                $validated[$name] = $content[$name];
+            }
+        }
+
+        return $validated;
     }
 
     private function buildValidationRules(array $fieldConfig): array

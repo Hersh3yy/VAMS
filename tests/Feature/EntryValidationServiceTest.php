@@ -194,3 +194,44 @@ it('rejects a url field that is not a url', function (): void {
     expect(fn (): array => $this->service->validateContent($type, ['tickets' => 'not a url']))
         ->toThrow(ValidationException::class);
 });
+
+// 2026-12-02: saving an entry dropped every image's url/path, because
+// validated() keeps only the nested keys declared in field_config (alt,
+// caption). Image items carry keys the upload adds, not the type's author.
+it('keeps url and path on image_collection items while validating the declared metadata', function () {
+    $type = entryTypeWith([
+        ['name' => 'screenshots', 'type' => 'image_collection', 'label' => 'Screenshots', 'required' => false,
+            'fields' => [
+                ['name' => 'alt', 'type' => 'text', 'label' => 'Alt', 'required' => true],
+                ['name' => 'caption', 'type' => 'text', 'label' => 'Caption', 'required' => false],
+            ]],
+    ]);
+
+    $images = [
+        ['alt' => 'Home', 'caption' => 'The planner', 'url' => 'https://ams3.digitaloceanspaces.com/bengijzel/a.webp', 'path' => 'https://ams3.digitaloceanspaces.com/bengijzel/a.webp'],
+        ['alt' => 'Map', 'url' => 'https://ams3.digitaloceanspaces.com/bengijzel/b.webp', 'path' => 'https://ams3.digitaloceanspaces.com/bengijzel/b.webp'],
+    ];
+
+    $validated = $this->service->validateContent($type, ['screenshots' => $images]);
+
+    expect($validated['screenshots'])->toBe($images);
+});
+
+it('still rejects an image_collection item whose declared metadata is invalid', function () {
+    $type = entryTypeWith([
+        ['name' => 'screenshots', 'type' => 'image_collection', 'label' => 'Screenshots',
+            'fields' => [['name' => 'alt', 'type' => 'text', 'label' => 'Alt', 'required' => true]]],
+    ]);
+
+    expect(fn () => $this->service->validateContent($type, ['screenshots' => [['url' => 'https://x.test/a.webp']]]))
+        ->toThrow(ValidationException::class);
+});
+
+it('keeps the content of a field with no nested image fields as before', function () {
+    $type = entryTypeWith([
+        ['name' => 'images', 'type' => 'image_collection', 'label' => 'Images'],
+    ]);
+    $images = [['url' => 'https://x.test/a.webp', 'path' => 'https://x.test/a.webp', 'alt' => 'A']];
+
+    expect($this->service->validateContent($type, ['images' => $images])['images'])->toBe($images);
+});

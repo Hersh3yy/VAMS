@@ -56,6 +56,12 @@ class EntryTypeController
             'field_config.*.fields.*.label' => 'nullable|string',
             'field_config.*.fields.*.required' => 'nullable|boolean',
             'field_config.*.fields.*.placeholder' => 'nullable|string',
+            // Listed so validate() keeps them: a nested select's choices and
+            // textarea heights (the editor sends them; unlisted keys are dropped).
+            'field_config.*.fields.*.options' => 'nullable|array',
+            'field_config.*.fields.*.rows' => 'nullable|integer',
+            'field_config.*.rows' => 'nullable|integer',
+            'field_config.*.allow_reorder' => 'boolean',
             // Min/max for repeatable and image_collection
             'field_config.*.min' => 'nullable|integer',
             'field_config.*.max' => 'nullable|integer',
@@ -119,6 +125,12 @@ class EntryTypeController
             'field_config.*.fields.*.label' => 'nullable|string',
             'field_config.*.fields.*.required' => 'nullable|boolean',
             'field_config.*.fields.*.placeholder' => 'nullable|string',
+            // Listed so validate() keeps them: a nested select's choices and
+            // textarea heights (the editor sends them; unlisted keys are dropped).
+            'field_config.*.fields.*.options' => 'nullable|array',
+            'field_config.*.fields.*.rows' => 'nullable|integer',
+            'field_config.*.rows' => 'nullable|integer',
+            'field_config.*.allow_reorder' => 'boolean',
             // Min/max for repeatable and image_collection
             'field_config.*.min' => 'nullable|integer',
             'field_config.*.max' => 'nullable|integer',
@@ -130,9 +142,10 @@ class EntryTypeController
             'is_active' => 'boolean',
         ]);
 
+        // The slug is the public API path (/api/entries/by-type/{slug}) and
+        // stays as it is on rename; re-deriving it from the name broke sites.
         $entryType->update([
             'name' => $validated['name'],
-            'slug' => Str::slug($validated['name']),
             'description' => $validated['description'],
             'field_config' => $validated['field_config'],
             'is_active' => $validated['is_active'],
